@@ -1,0 +1,33 @@
+global:
+  resolve_timeout: 5m
+
+# Route all alerts to the default receiver (webhook logger)
+route:
+  group_by: [alertname, severity]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 2m
+  receiver: default-receiver
+
+  routes:
+    # Critical alerts get routed first with shorter repeat
+    - matchers:
+        - severity = critical
+      receiver: default-receiver
+      repeat_interval: 1m
+
+receivers:
+  - name: default-receiver
+    webhook_configs:
+      # Logs the alert payload to the alertmanager container stdout.
+      # In production replace with your Slack/PagerDuty/OpsGenie URL.
+      - url: http://alertmanager:9093/api/v2/alerts
+        send_resolved: true
+
+inhibit_rules:
+  # If the service is down, suppress latency/error-rate alerts for the same job
+  - source_matchers:
+      - alertname = OrdersServiceDown
+    target_matchers:
+      - alertname =~ "HighErrorRate|HighRequestLatency"
+    equal: [job]

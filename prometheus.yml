@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 15s        # How often to scrape targets
+  evaluation_interval: 15s    # How often to evaluate alert rules
+  scrape_timeout: 10s
+
+# Alertmanager integration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+# Load alert rules
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
+
+  # Node.js orders service
+  - job_name: orders-service
+    scrape_interval: 5s        # Scrape more frequently for demo responsiveness
+    static_configs:
+      - targets: [orders-service:3000]
+    metrics_path: /metrics

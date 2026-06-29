@@ -1,0 +1,56 @@
+groups:
+  - name: orders_service_alerts
+    interval: 15s
+    rules:
+
+      # ── Error Rate > 2% ────────────────────────────────────────────────────
+      # Fires when 5xx responses account for more than 2% of all requests
+      # over a 1-minute window.
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum(rate(http_errors_total{status_code=~"5.."}[1m]))
+            /
+            sum(rate(http_requests_total[1m]))
+          ) * 100 > 2
+        for: 30s
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "High 5xx error rate on orders-service"
+          description: >
+            The 5xx error rate has exceeded 2% for more than 30 seconds.
+            Current value: {{ $value | printf "%.2f" }}%.
+            Check /fail endpoint usage or application logs immediately.
+          runbook_url: "https://github.com/KRISH2507/Monitoring-and-Incident-Response/blob/main/runbook.md"
+
+      # ── High Latency ───────────────────────────────────────────────────────
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route)
+          ) > 1
+        for: 1m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "p95 latency above 1 second on {{ $labels.route }}"
+          description: >
+            The 95th-percentile response time for route {{ $labels.route }}
+            is {{ $value | printf "%.2f" }}s, exceeding the 1s SLO.
+
+      # ── Service Down ───────────────────────────────────────────────────────
+      - alert: OrdersServiceDown
+        expr: up{job="orders-service"} == 0
+        for: 15s
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "orders-service is unreachable"
+          description: >
+            Prometheus cannot scrape the orders-service /metrics endpoint.
+            The service may have crashed or the container restarted.
